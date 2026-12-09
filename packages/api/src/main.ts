@@ -5,7 +5,7 @@
  * NOT throw without DATABASE_URL (mirrors @geo/db getDefaultDal lazy pattern).
  */
 
-import { getDefaultDal } from "@geo/db";
+import { createReportDal, getDefaultDal, getSql, makePgExecutor } from "@geo/db";
 import { createSafeFetcher } from "@geo/fetch";
 import { createApp } from "./app.js";
 import { parseApiKeys } from "./middleware/auth.js";
@@ -16,7 +16,13 @@ function getApp(): ReturnType<typeof createApp> {
   if (_app) return _app;
   // Fail-fast at startup: GEO_API_KEYS must be present and parse to >=1 pair.
   const apiKeys = parseApiKeys(process.env.GEO_API_KEYS);
-  _app = createApp({ dal: getDefaultDal(), fetcher: createSafeFetcher(), apiKeys });
+  _app = createApp({
+    dal: getDefaultDal(),
+    fetcher: createSafeFetcher(),
+    apiKeys,
+    reportDal: createReportDal(makePgExecutor(getSql())),
+    reportPublicHost: process.env.REPORT_PUBLIC_HOST,
+  });
   return _app;
 }
 

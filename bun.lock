@@ -92,6 +92,25 @@
         "vitest": "4.1.8",
       },
     },
+    "packages/report": {
+      "name": "@geo/report",
+      "version": "0.1.0",
+      "bin": {
+        "geo-report": "./dist/main.js",
+      },
+      "dependencies": {
+        "@geo/core": "workspace:*",
+        "@geo/db": "workspace:*",
+        "@geo/fetch": "workspace:*",
+      },
+      "devDependencies": {
+        "@electric-sql/pglite": "0.5.1",
+        "@types/node": "25.9.1",
+        "tsup": "8.5.1",
+        "typescript": "6.0.3",
+        "vitest": "4.1.8",
+      },
+    },
     "packages/worker": {
       "name": "@geo/worker",
       "version": "0.1.0",
@@ -187,6 +206,8 @@
     "@geo/examples": ["@geo/examples@workspace:examples"],
 
     "@geo/fetch": ["@geo/fetch@workspace:packages/fetch"],
+
+    "@geo/report": ["@geo/report@workspace:packages/report"],
 
     "@geo/worker": ["@geo/worker@workspace:packages/worker"],
 

@@ -14,7 +14,16 @@ export type {
   FindingsShape,
   InsertJobInput,
   PaginationInput,
+  Report,
+  ReportStatus,
+  ReportTerminalStatus,
+  ReportSource,
+  InsertReportInput,
 } from "./types.js";
+
+// Reports DAL (migration 0003)
+export { createReportDal } from "./reports-dal.js";
+export type { ReportDal } from "./reports-dal.js";
 
 // DAL
 export {
