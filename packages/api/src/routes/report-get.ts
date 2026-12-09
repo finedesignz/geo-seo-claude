@@ -96,13 +96,21 @@ const PUBLIC_HEADERS: Record<string, string> = {
   "Cache-Control": "private, no-store",
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
+  // The report is self-contained: one inline <style>, no script, image, font or form.
+  "Content-Security-Policy":
+    "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 };
 
 export function registerPublicReport(app: OpenAPIHono<{ Variables: AppVariables }>, deps: AppDeps): void {
   app.get("/r/:token", async (c) => {
     for (const [k, v] of Object.entries(PUBLIC_HEADERS)) c.header(k, v);
 
-    const ip = c.req.header("cf-connecting-ip") ?? c.req.header("x-real-ip") ?? "unknown";
+    // The public host sits behind Cloudflare (contract: DNS + edge rule), which sets
+    // cf-connecting-ip. No other header is trusted (x-real-ip / x-forwarded-for are
+    // client-suppliable) and a request with no client address is rejected rather
+    // than pooled into one shared bucket.
+    const ip = c.req.header("cf-connecting-ip");
+    if (!ip) return c.text("Bad request", 400);
     if (!allowRequest(ip)) {
       c.header("Retry-After", "60");
       return c.text("Too many requests", 429);

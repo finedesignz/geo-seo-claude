@@ -88,24 +88,35 @@ describe("report routes", () => {
     return c!.id;
   }
 
+  const CLIENT = { "cf-connecting-ip": "5.6.7.8" };
+
   it("GET /r/{token}: 200 with noindex, no-store and no-referrer headers; no bearer needed", async () => {
     await finishDone(TOKEN);
-    const res = await app.request(`/r/${TOKEN}`);
+    const res = await app.request(`/r/${TOKEN}`, { headers: CLIENT });
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("REPORT");
     expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(res.headers.get("content-security-policy")).toBe(
+      "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    );
+  });
+
+  it("a request with no cf-connecting-ip is rejected, and x-real-ip / x-forwarded-for are not trusted", async () => {
+    await finishDone(TOKEN);
+    expect((await app.request(`/r/${TOKEN}`)).status).toBe(400);
+    expect((await app.request(`/r/${TOKEN}`, { headers: { "x-real-ip": "9.9.9.9", "x-forwarded-for": "9.9.9.9" } })).status).toBe(400);
   });
 
   it("unknown or malformed token -> 404; expired -> 410 with the same body", async () => {
     const id = await finishDone(TOKEN);
-    const unknown = await app.request(`/r/BBBBBBBBBBBBBBBBBBBBBB`);
-    const malformed = await app.request(`/r/short`);
+    const unknown = await app.request(`/r/BBBBBBBBBBBBBBBBBBBBBB`, { headers: CLIENT });
+    const malformed = await app.request(`/r/short`, { headers: CLIENT });
     expect(unknown.status).toBe(404);
     expect(malformed.status).toBe(404);
     await test.db.exec(`UPDATE reports SET expires_at = now() - interval '1 day' WHERE id = '${id}'`);
-    const expired = await app.request(`/r/${TOKEN}`);
+    const expired = await app.request(`/r/${TOKEN}`, { headers: CLIENT });
     expect(expired.status).toBe(410);
     expect(await expired.text()).toBe(await unknown.text());
   });
@@ -119,7 +130,7 @@ describe("report routes", () => {
   });
 
   it("public host serves only /r/* and /healthz", async () => {
-    const h = { host: "reports.example.test" };
+    const h = { host: "reports.example.test", ...CLIENT };
     expect((await app.request("/openapi.json", { headers: h })).status).toBe(404);
     expect((await app.request("/report/00000000-0000-0000-0000-000000000000", { headers: h })).status).toBe(404);
     expect((await app.request("/healthz", { headers: h })).status).toBe(200);
