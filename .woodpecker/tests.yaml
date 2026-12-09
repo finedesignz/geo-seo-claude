@@ -10,8 +10,10 @@ labels:
 
 steps:
   - name: test
-    image: oven/bun:1
+    # Real Node is required: vitest under bun-as-node swaps `undici` for Bun's shim, which lacks MockAgent.disableNetConnect.
+    image: node:22
     commands:
+      - npm install -g bun
       - bun install --frozen-lockfile
       # Workspace packages export ./dist; build them (dependency order) before tests.
       - bun run --filter='*' build
