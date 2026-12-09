@@ -19,7 +19,7 @@ import { registerAuditGet } from "./routes/audit-get.js";
 import { registerAuditsList } from "./routes/audits-list.js";
 import { registerHealthz } from "./routes/healthz.js";
 import { registerReportPost } from "./routes/report-post.js";
-import { registerPublicReport, registerReportStatus } from "./routes/report-get.js";
+import { registerPublicReport, registerReportResolve, registerReportStatus } from "./routes/report-get.js";
 
 /** Injectable DNS resolver: hostname → all A+AAAA addresses. */
 export type CallbackResolver = (hostname: string) => Promise<string[]>;
@@ -93,6 +93,7 @@ export function createApp(deps: AppDeps): OpenAPIHono<{ Variables: AppVariables 
   // Prospect reports: POST /report, GET /report/{id}, public GET /r/{token}.
   if (deps.reportDal) {
     registerReportPost(app, deps);
+    registerReportResolve(app, deps);
     registerReportStatus(app, deps);
     registerPublicReport(app, deps);
   }

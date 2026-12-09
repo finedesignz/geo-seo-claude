@@ -127,3 +127,37 @@ export function registerPublicReport(app: OpenAPIHono<{ Variables: AppVariables 
     return c.html(r.html, 200);
   });
 }
+
+// ---------------------------------------------------------------------------
+// POST /report/resolve (bearer): public token -> contact id, server-side only
+// ---------------------------------------------------------------------------
+
+const ResolveBody = z.object({ token: TokenParam }).openapi("ReportResolve");
+const ResolveResponse = z
+  .object({ contact_id: z.string(), status: z.enum(["queued", "running", "done", "failed", "skipped"]) })
+  .openapi("ReportResolveResult");
+
+const resolveRoute = createRoute({
+  method: "post",
+  path: "/report/resolve",
+  tags: ["report"],
+  summary: "Resolve a public report token to its contact id",
+  security: [{ BearerAuth: [] }],
+  request: { body: { content: { "application/json": { schema: ResolveBody } } } },
+  responses: {
+    200: { content: { "application/json": { schema: ResolveResponse } }, description: "Token found" },
+    400: { content: { "application/json": { schema: ErrorResponse } }, description: "Malformed token" },
+    401: { content: { "application/json": { schema: ErrorResponse } }, description: "Missing or invalid bearer token" },
+    404: { content: { "application/json": { schema: ErrorResponse } }, description: "Unknown token" },
+  },
+});
+
+export function registerReportResolve(app: OpenAPIHono<{ Variables: AppVariables }>, deps: AppDeps): void {
+  app.openapi(resolveRoute, async (c) => {
+    const { token } = c.req.valid("json");
+    const hash = createHash("sha256").update(token, "utf8").digest("hex");
+    const r = await deps.reportDal!.getByTokenHash(hash);
+    if (!r || r.consumerId !== c.get("consumer_id")) return c.json({ error: "not_found", message: "Report not found" }, 404);
+    return c.json({ contact_id: r.contactId, status: r.status }, 200);
+  });
+}

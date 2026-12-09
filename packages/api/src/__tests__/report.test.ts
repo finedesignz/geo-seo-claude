@@ -3,7 +3,7 @@
  * GET /r/{token} (headers, 404/410, rate limit), public-host guard.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { createSafeFetcher } from "@geo/fetch";
 import { createReportDal } from "../../../db/src/reports-dal.js";
@@ -136,5 +136,42 @@ describe("report routes", () => {
     expect((await app.request("/healthz", { headers: h })).status).toBe(200);
     expect((await app.request(`/r/${TOKEN}`, { headers: h })).status).toBe(404); // reaches the route (unknown token)
     expect((await app.request("/openapi.json")).status).toBe(200); // api host unaffected
+  });
+
+  describe("POST /report/resolve", () => {
+    const resolve = (b: unknown, headers: Record<string, string> = AUTH) =>
+      app.request("/report/resolve", { method: "POST", headers, body: JSON.stringify(b) });
+
+    it("found: returns contact_id and status", async () => {
+      await finishDone(TOKEN);
+      const res = await resolve({ token: TOKEN });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ contact_id: "c1", status: "done" });
+    });
+
+    it("not found: 404", async () => {
+      await finishDone(TOKEN);
+      expect((await resolve({ token: "BBBBBBBBBBBBBBBBBBBBBB" })).status).toBe(404);
+    });
+
+    it("malformed: 400", async () => {
+      expect((await resolve({ token: "short" })).status).toBe(400);
+      expect((await resolve({ token: "AAAAAAAAAAAAAAAAAAAA!!" })).status).toBe(400);
+      expect((await resolve({})).status).toBe(400);
+    });
+
+    it("unauthenticated: 401", async () => {
+      expect((await resolve({ token: TOKEN }, { "content-type": "application/json" })).status).toBe(401);
+    });
+
+    it("never logs the raw token", async () => {
+      await finishDone(TOKEN);
+      const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
+      await resolve({ token: TOKEN });
+      await resolve({ token: "BBBBBBBBBBBBBBBBBBBBBB" });
+      const logged = JSON.stringify(spies.flatMap((s) => s.mock.calls));
+      spies.forEach((s) => s.mockRestore());
+      expect(logged).not.toContain(TOKEN);
+    });
   });
 });
