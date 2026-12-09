@@ -113,8 +113,8 @@ export interface ReportDal {
   setCallbackStatus(id: string, status: "sent" | "failed"): Promise<void>;
   /** Cold-source rows created in the last N hours before this one, excluding cap-held rows (daily cap). */
   countColdBefore(id: string, hours: number): Promise<number>;
-  /** Fail rows whose lease expired (lease_expired). Returns affected count. */
-  failExpired(): Promise<number>;
+  /** Fail rows whose lease expired (lease_expired). Returns the failed rows so the caller can notify. */
+  failExpired(): Promise<Array<{ id: string; contactId: string }>>;
 }
 
 export function createReportDal(executor: SqlExecutor): ReportDal {
@@ -266,15 +266,15 @@ export function createReportDal(executor: SqlExecutor): ReportDal {
     },
 
     async failExpired() {
-      const rows = await executor.query<{ id: string }>(
+      const rows = await executor.query<{ id: string; contact_id: string }>(
         `UPDATE reports
             SET status = 'failed', error_code = 'lease_expired', finished_at = now(),
                 lease_token = NULL, locked_at = NULL, lease_expires_at = NULL
           WHERE status = 'running' AND lease_expires_at < now()
-          RETURNING id`,
+          RETURNING id, contact_id`,
         [],
       );
-      return rows.length;
+      return rows.map((r) => ({ id: r.id, contactId: r.contact_id }));
     },
   };
 }

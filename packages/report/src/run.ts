@@ -21,7 +21,26 @@ export async function processClaimed(report: Report, deps: RunDeps): Promise<voi
   const { dal, config } = deps;
   const send = deps.send ?? sendCallback;
   const lease = report.leaseToken!;
-  const outcome = await orchestrate(report, deps.job);
+
+  // Renew the lease while the run is in flight so a legitimately long audit or
+  // probe pass is not failed mid-flight. A false result means the lease is
+  // already lost (row failed by the expiry sweep, which notified GHL).
+  const timer = setInterval(() => {
+    dal
+      .renewLease(report.id, lease, config.leaseSecs)
+      .then((ok) => {
+        if (!ok) console.error(JSON.stringify({ event: "report_lease_lost", report_id: report.id }));
+      })
+      .catch((err) =>
+        console.error(JSON.stringify({ event: "report_lease_renew_error", report_id: report.id, message: err instanceof Error ? err.message : String(err) })),
+      );
+  }, Math.floor((config.leaseSecs * 1000) / 3));
+  let outcome: Awaited<ReturnType<typeof orchestrate>>;
+  try {
+    outcome = await orchestrate(report, deps.job);
+  } finally {
+    clearInterval(timer);
+  }
 
   let body: CallbackBody;
   if (outcome.kind === "done") {
@@ -46,4 +65,22 @@ export async function processClaimed(report: Report, deps: RunDeps): Promise<voi
   const status = await send(config, body);
   await dal.setCallbackStatus(report.id, status);
   if (status === "failed") ticket("callback_failed", { report_id: report.id });
+}
+
+/**
+ * Rows failed by the expiry sweep (lease_expired) are terminal, but GHL must
+ * still be told: send the failed callback and ticket the error code.
+ */
+export async function notifyExpired(
+  expired: Array<{ id: string; contactId: string }>,
+  deps: { dal: ReportDal; config: ReportConfig; send?: typeof sendCallback },
+): Promise<void> {
+  const send = deps.send ?? sendCallback;
+  for (const e of expired) {
+    console.error(JSON.stringify({ event: "report_lease_expired", report_id: e.id }));
+    ticket("lease_expired", { report_id: e.id });
+    const status = await send(deps.config, { contact_id: e.contactId, report_id: e.id, status: "failed", error_code: "lease_expired" });
+    await deps.dal.setCallbackStatus(e.id, status);
+    if (status === "failed") ticket("callback_failed", { report_id: e.id });
+  }
 }

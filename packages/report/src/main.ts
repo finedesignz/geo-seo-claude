@@ -9,7 +9,7 @@ import { createSafeFetcher } from "@geo/fetch";
 import { runHomepageAudit } from "./audit.js";
 import { loadReportConfig } from "./config.js";
 import { createMcpAsker } from "./probes.js";
-import { processClaimed } from "./run.js";
+import { notifyExpired, processClaimed } from "./run.js";
 
 const config = loadReportConfig(process.env);
 const executor = makePgExecutor(getSql());
@@ -38,7 +38,7 @@ const inflight = new Set<Promise<void>>();
 async function main(): Promise<void> {
   console.log(`[report] started concurrency=${config.concurrency}`);
   while (!stopping) {
-    await dal.failExpired();
+    await notifyExpired(await dal.failExpired(), { dal, config });
     while (inflight.size < config.concurrency && !stopping) {
       const next = await dal.claimNext(config.leaseSecs);
       if (!next) break;

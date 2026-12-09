@@ -8,6 +8,7 @@ import type { ReportDal } from "@geo/db";
 import { buildDoneFields, sendCallback, signBody } from "../callback.js";
 import { generateToken, hashToken, TOKEN_PATTERN } from "../token.js";
 import { _resetTicketsForTests, ticket } from "../ticket.js";
+import { notifyExpired } from "../run.js";
 import { config, makeReport } from "./fixtures.js";
 import type { Outcome } from "../orchestrate.js";
 
@@ -123,6 +124,54 @@ describe("processClaimed", () => {
     await pc(makeReport(), { dal, config, job: {} as never, send });
     expect(send).not.toHaveBeenCalled();
     vi.doUnmock("../orchestrate.js");
+  });
+
+  it("renews the lease while a run is in flight and stops when it ends", async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    let finish!: () => void;
+    const gate = new Promise<void>((r) => (finish = r));
+    vi.doMock("../orchestrate.js", () => ({
+      orchestrate: async (): Promise<Outcome> => {
+        await gate;
+        return { kind: "done", html: "x", probes: {} };
+      },
+    }));
+    const { processClaimed: pc } = await import("../run.js");
+    const dal = { ...fakeDal(), renewLease: vi.fn(async () => true) } as unknown as ReturnType<typeof fakeDal> & { renewLease: ReturnType<typeof vi.fn> };
+    const cfg = { ...config, leaseSecs: 3 };
+    const report = makeReport();
+    const done = pc(report, { dal, config: cfg, job: {} as never, send: vi.fn(async () => "sent" as const) });
+    await vi.advanceTimersByTimeAsync(3500);
+    expect(dal.renewLease.mock.calls.length).toBe(3);
+    expect(dal.renewLease).toHaveBeenCalledWith(report.id, report.leaseToken, 3);
+    finish();
+    await done;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(dal.renewLease.mock.calls.length).toBe(3);
+    vi.useRealTimers();
+    vi.doUnmock("../orchestrate.js");
+  });
+
+  it("an expired lease sends the failed lease_expired callback and records its status", async () => {
+    const dal = fakeDal();
+    const send = vi.fn(async () => "sent" as const);
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    await notifyExpired([{ id: "r1", contactId: "c9" }], { dal, config, send });
+    expect(send).toHaveBeenCalledWith(config, { contact_id: "c9", report_id: "r1", status: "failed", error_code: "lease_expired" });
+    expect(dal.setCallbackStatus).toHaveBeenCalledWith("r1", "sent");
+    const events = err.mock.calls.map((c) => String(c[0]));
+    expect(events.some((e) => e.includes('"error_code":"lease_expired"'))).toBe(true);
+    err.mockRestore();
+  });
+
+  it("an expired-lease callback that cannot be delivered is recorded failed and ticketed", async () => {
+    const dal = fakeDal();
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    await notifyExpired([{ id: "r2", contactId: "c9" }], { dal, config, send: vi.fn(async () => "failed" as const) });
+    expect(dal.setCallbackStatus).toHaveBeenCalledWith("r2", "failed");
+    expect(err.mock.calls.map((c) => String(c[0])).some((e) => e.includes('"error_code":"callback_failed"'))).toBe(true);
+    err.mockRestore();
   });
 
   it("ticket() emits one line per error_code", () => {

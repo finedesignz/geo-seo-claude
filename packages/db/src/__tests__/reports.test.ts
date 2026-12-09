@@ -99,7 +99,7 @@ describe("reports DAL", () => {
     const { report } = await dal.insertReport(base);
     await dal.claimNext(60);
     await db.exec(`UPDATE reports SET lease_expires_at = now() - interval '1 minute'`);
-    expect(await dal.failExpired()).toBe(1);
+    expect(await dal.failExpired()).toEqual([{ id: report.id, contactId: base.contactId }]);
     expect(await dal.getById(report.id, "tlp")).toMatchObject({ status: "failed", errorCode: "lease_expired" });
   });
 
