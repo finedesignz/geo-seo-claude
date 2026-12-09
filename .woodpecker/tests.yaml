@@ -1,0 +1,20 @@
+# Unit-test gate for the geo-seo-claude Bun workspace (worker, db, cron, core, fetch).
+# DB-backed tests stay skipped (ALLOW_DB_TESTS unset); db-postgres-concurrency runs in GitHub Actions.
+when:
+  - event: pull_request
+  - event: push
+    branch: main
+
+labels:
+  platform: linux/amd64
+
+steps:
+  - name: test
+    # Real Node is required: vitest under bun-as-node swaps `undici` for Bun's shim, which lacks MockAgent.disableNetConnect.
+    image: node:22
+    commands:
+      - npm install -g bun
+      - bun install --frozen-lockfile
+      # Workspace packages export ./dist; build them (dependency order) before tests.
+      - bun run --filter='*' build
+      - bun run test

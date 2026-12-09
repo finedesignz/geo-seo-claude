@@ -34,6 +34,15 @@ export function resolveScoringProvider(): ScoringProvider {
 export function assertEnv(): void {
   resolveScoringProvider();
 
+  // Rule 22c: no LLM API keys in any service. Presence alone is a misconfiguration.
+  for (const name of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY"] as const) {
+    if (process.env[name]) {
+      throw new Error(
+        `@geo/worker: ${name} must not be set (LLM API keys are not allowed; scoring uses subscription OAuth only). Remove it from the worker environment.`,
+      );
+    }
+  }
+
   // The `claude` binary must be authenticated. In a headless container that
   // means CLAUDE_CODE_OAUTH_TOKEN. We don't hard-fail when it's absent (a
   // workstation may rely on an ambient `claude login`), but we warn so a

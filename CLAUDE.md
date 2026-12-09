@@ -74,7 +74,9 @@ No `.planning/` directory present -- not currently GSD-tracked.
 - **LLM auth is subscription OAuth only (rule 22c).** The former `SCORING_PROVIDER=api`
   / `ANTHROPIC_API_KEY` scoring mode was removed. `@geo/worker` scores only via the
   Claude Code CLI (`CLAUDE_CODE_OAUTH_TOKEN`); `SCORING_PROVIDER` is optional and any
-  value other than `cli` fails at startup. `cli-scorer.ts` still strips `ANTHROPIC_API_KEY`
+  value other than `cli` fails at startup. `assertEnv()` also throws if `ANTHROPIC_API_KEY`
+  or `OPENAI_API_KEY` is set in the worker env (message names the variable only), and the
+  worker logs `scoring_provider=cli` at start. `cli-scorer.ts` still strips `ANTHROPIC_API_KEY`
   from the child env.
 - README/install scripts (`install.sh`, `install-win.sh`) still reference the
   upstream fork URL (`zubair-trabzada/geo-seo-claude`), not
