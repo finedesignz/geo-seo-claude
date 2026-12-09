@@ -56,6 +56,23 @@ describe("assertEnv", () => {
     expect(resolveScoringProvider()).toBe("cli");
   });
 
+  it.each(["ANTHROPIC_API_KEY", "OPENAI_API_KEY"])(
+    "assertEnv throws when %s is set and never echoes the value",
+    (name) => {
+      const saved = process.env[name];
+      process.env[name] = "secret-value-123";
+      process.env["CLAUDE_CODE_OAUTH_TOKEN"] = "oat-test";
+      process.env["DATABASE_URL"] = "postgres://localhost/test";
+      try {
+        expect(() => assertEnv()).toThrow(name);
+        expect(() => assertEnv()).not.toThrow(/secret-value-123/);
+      } finally {
+        if (saved === undefined) delete process.env[name];
+        else process.env[name] = saved;
+      }
+    },
+  );
+
   it("resolveScoringProvider: explicit cli resolves to cli", () => {
     process.env["SCORING_PROVIDER"] = "cli";
     expect(resolveScoringProvider()).toBe("cli");

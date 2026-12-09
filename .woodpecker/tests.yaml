@@ -1,0 +1,16 @@
+# Unit-test gate for the geo-seo-claude Bun workspace (worker, db, cron, core, fetch).
+# DB-backed tests stay skipped (ALLOW_DB_TESTS unset); db-postgres-concurrency runs in GitHub Actions.
+when:
+  - event: pull_request
+  - event: push
+    branch: main
+
+labels:
+  platform: linux/amd64
+
+steps:
+  - name: test
+    image: oven/bun:1
+    commands:
+      - bun install --frozen-lockfile
+      - bun run test

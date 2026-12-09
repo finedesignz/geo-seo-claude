@@ -17,6 +17,7 @@ import { loadWorkerTunables } from "./config.js";
 // ---------------------------------------------------------------------------
 
 assertEnv();
+console.log("[worker] scoring_provider=cli");
 
 // ---------------------------------------------------------------------------
 // Env parsing with defaults (pure logic lives in config.ts — unit tested there)
