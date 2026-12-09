@@ -4,6 +4,7 @@
  * No LLM API keys: this role makes no LLM call of its own.
  */
 
+import { writeFileSync } from "node:fs";
 import { createAuditDal, createReportDal, getSql, makePgExecutor } from "@geo/db";
 import { createSafeFetcher } from "@geo/fetch";
 import { runHomepageAudit } from "./audit.js";
@@ -28,6 +29,9 @@ const job = {
   now: () => new Date(),
 };
 
+// Liveness heartbeat: the role has no HTTP port, so scripts/healthcheck.sh reads this file's age.
+const heartbeatFile = process.env["REPORT_HEARTBEAT_FILE"] ?? "/tmp/report-heartbeat";
+
 let stopping = false;
 process.on("SIGTERM", () => {
   stopping = true;
@@ -39,6 +43,7 @@ async function main(): Promise<void> {
   console.log(`[report] started concurrency=${config.concurrency}`);
   while (!stopping) {
     await notifyExpired(await dal.failExpired(), { dal, config });
+    writeFileSync(heartbeatFile, String(Date.now()));
     while (inflight.size < config.concurrency && !stopping) {
       const next = await dal.claimNext(config.leaseSecs);
       if (!next) break;
