@@ -82,6 +82,20 @@ describe("renderReport", () => {
   });
 });
 
+describe("renderReport forbidden-word scope", () => {
+  it("an AI answer, competitor or practice containing a banned word does not fail the report", () => {
+    const x = renderReport(
+      input({ practice: "Gemini Chiropractic", competitors: [{ name: "Invisible Spine Gemini", answers: 2 }] }, [
+        cell("chatgpt", "Gemini says they are invisible, ranked #1 at 100%", []),
+        cell("claude", "Other", []),
+        cell("perplexity", "Other", []),
+      ]),
+    );
+    expect(x).toContain("Invisible Spine Gemini");
+    expect(x).toMatch(/Gemini says they are invisible/);
+  });
+});
+
 describe("helpers", () => {
   it("toAscii transliterates punctuation and strips accents", () => {
     expect(toAscii("‘a’ — café…")).toBe("'a' - cafe...");

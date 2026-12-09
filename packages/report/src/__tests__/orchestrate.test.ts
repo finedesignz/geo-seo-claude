@@ -104,9 +104,9 @@ describe("orchestrate: failures are terminal with a code", () => {
     expect(d.asker.calls).toBe(0);
   });
 
-  it("a rendering rule violation fails the report instead of shipping it", async () => {
+  it("an answer containing a banned word does not fail the report (only template text is scanned)", async () => {
     const d = deps({}, () => "Quest Chiropractic & Acupuncture Itasca is invisible no more");
-    expect(await orchestrate(makeReport(), d)).toMatchObject({ kind: "fail", code: "render_error" });
+    expect(await orchestrate(makeReport(), d)).toMatchObject({ kind: "done" });
   });
 
   it("unexpected exceptions are failed:unexpected_error", async () => {

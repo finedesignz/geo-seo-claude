@@ -127,14 +127,21 @@ ul{padding-left:20px}
 .note{font-size:15px;color:#4a5a69}
 `;
 
-export function renderReport(r: RenderInput): string {
+/**
+ * `u` escapes the untrusted values (practice name, city, prompts, competitor
+ * names, answer excerpts, site-derived types). renderReport builds the page
+ * twice: once for real, once with every untrusted value replaced by a neutral
+ * placeholder, and scans only the latter, so assertClean judges what the
+ * template itself writes and an AI answer cannot fail the report.
+ */
+function buildHtml(r: RenderInput, u: (s: string) => string): string {
   const date = formatDate(r.dateIso);
   const { score } = r;
   const place = `${r.city}, ${r.state}`;
   const headline =
     score.total_named > 0
-      ? `ChatGPT, Claude and Perplexity named ${esc(r.practice)} in ${score.total_named} of ${score.total} answers on ${esc(date)}`
-      : `${esc(r.practice)} was not named in any of the ${score.total} answers ChatGPT, Claude and Perplexity gave on ${esc(date)}`;
+      ? `ChatGPT, Claude and Perplexity named ${u(r.practice)} in ${score.total_named} of ${score.total} answers on ${esc(date)}`
+      : `${u(r.practice)} was not named in any of the ${score.total} answers ChatGPT, Claude and Perplexity gave on ${esc(date)}`;
 
   const tiles = ENGINES.map(
     (e) => `<div class="tile"><b>${score.per_engine[e].named} of ${score.per_engine[e].of}</b>${ENGINE_LABEL[e]}</div>`,
@@ -143,7 +150,7 @@ export function renderReport(r: RenderInput): string {
   const competitors =
     r.competitors.length > 0
       ? `<div class="card"><h2>Businesses named most often in these answers</h2><ul>${r.competitors
-          .map((c) => `<li>${esc(c.name)} (in ${c.answers} answers)</li>`)
+          .map((c) => `<li>${u(c.name)} (in ${c.answers} answers)</li>`)
           .join("")}</ul></div>`
       : "";
 
@@ -153,9 +160,9 @@ export function renderReport(r: RenderInput): string {
       const tds = ENGINES.map((e) => {
         const cell = score.cells.find((c) => c.prompt === p && c.engine === e);
         if (!cell) return "<td></td>";
-        return `<td><span class="${cell.named ? "named" : "notnamed"}">${cell.named ? "Named" : "Not named"}</span><details><summary>Show answer</summary><p>${esc(excerpt(cell.response_text))}</p></details></td>`;
+        return `<td><span class="${cell.named ? "named" : "notnamed"}">${cell.named ? "Named" : "Not named"}</span><details><summary>Show answer</summary><p>${u(excerpt(cell.response_text))}</p></details></td>`;
       }).join("");
-      return `<tr><th scope="row">${esc(p)}</th>${tds}</tr>`;
+      return `<tr><th scope="row">${u(p)}</th>${tds}</tr>`;
     })
     .join("");
 
@@ -169,14 +176,14 @@ export function renderReport(r: RenderInput): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<title>AI visibility snapshot - ${esc(r.practice)}</title>
+<title>AI visibility snapshot - ${u(r.practice)}</title>
 <style>${CSS}</style>
 </head>
 <body>
 <div class="wrap">
 <p class="eyebrow">AIVisibilityPro</p>
 <h1>${headline}</h1>
-<p class="meta">${esc(r.practice)} - ${esc(place)} - Snapshot taken ${esc(date)}${r.specialtyDefaulted ? " - Specialty assumed: chiropractic" : " - Specialty: chiropractic"}</p>
+<p class="meta">${u(r.practice)} - ${u(place)} - Snapshot taken ${esc(date)}${r.specialtyDefaulted ? " - Specialty assumed: chiropractic" : " - Specialty: chiropractic"}</p>
 <div class="tiles">${tiles}</div>
 ${competitors}
 <div class="card">
@@ -184,7 +191,7 @@ ${competitors}
 <p>AIVisibilityPro is how we improve this.</p>
 </div>
 <h2>Every question and answer</h2>
-<p class="note">We asked each assistant the same ${prompts.length} questions a new patient might ask in ${esc(place)}. Tap Show answer to read the start of each reply.</p>
+<p class="note">We asked each assistant the same ${prompts.length} questions a new patient might ask in ${u(place)}. Tap Show answer to read the start of each reply.</p>
 <div class="scroll"><table>
 <thead><tr><th>Question</th>${ENGINES.map((e) => `<th>${ENGINE_LABEL[e]}</th>`).join("")}</tr></thead>
 <tbody>${rows}</tbody>
@@ -193,7 +200,7 @@ ${competitors}
 <div class="card">
 <ul>${crawlerItems}
 <li>${esc(h.rendering)}</li>
-<li>Structured data found: ${h.structuredTypes.length > 0 ? esc(h.structuredTypes.join(", ")) : "none"}</li>
+<li>Structured data found: ${h.structuredTypes.length > 0 ? u(h.structuredTypes.join(", ")) : "none"}</li>
 <li>llms.txt file: ${h.llmsTxt ? "present" : "not found"}</li>
 </ul>
 </div>
@@ -203,8 +210,12 @@ ${competitors}
 </body>
 </html>
 `;
-  assertClean(html);
   return html;
+}
+
+export function renderReport(r: RenderInput): string {
+  assertClean(buildHtml(r, () => "x"));
+  return buildHtml(r, esc);
 }
 
 const FORBIDDEN: Array<[RegExp, string]> = [
