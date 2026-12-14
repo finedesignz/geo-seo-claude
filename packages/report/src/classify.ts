@@ -96,8 +96,10 @@ export function scoreCells(cells: ProbeCell[], ctx: MatchContext): Score {
 // ---------------------------------------------------------------------------
 
 const NAME_KEYWORD = "(?:Chiropractic|Chiropractor|Chiropractors|Clinic|Center|Centre|Health|Wellness|Spine|Associates|Group|Practice)";
+// "." is not a name character. Including it made "Northwest Chiropractic. Also Quest..."
+// one token, so the first name never reached the two-answer threshold.
 const NAME_RE = new RegExp(
-  `\\b((?:[A-Z][A-Za-z0-9'.-]*\\s+){1,5}${NAME_KEYWORD}(?:\\s+&\\s+[A-Z][A-Za-z0-9-]*)*)\\b`,
+  `\\b((?:[A-Z][A-Za-z0-9'-]*\\s+){1,5}${NAME_KEYWORD}(?:\\s+&\\s+[A-Z][A-Za-z0-9-]*)*)\\b`,
   "g",
 );
 const LEADING_STOP = new Set(["The", "A", "An", "Best", "Top", "Our", "Local", "Find", "Well", "Several", "Many", "These", "Other", "Also", "Try"]);

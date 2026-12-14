@@ -37,7 +37,10 @@ describe("createMcpAsker (fixed ai-geo contract)", () => {
       .fn()
       .mockResolvedValueOnce(rpcResponse({}, "json", { "mcp-session-id": "S1" }))
       .mockResolvedValueOnce(new Response("", { status: 202 }))
-      .mockResolvedValue(rpcResponse(toolResult({ response_text: "ans", matched_on: ["a.com"], cost_usd: 0.01 }), "sse"));
+      // A fresh Response per call: fetch never reuses a body, and mockResolvedValue would.
+      .mockImplementation(() =>
+        Promise.resolve(rpcResponse(toolResult({ response_text: "ans", matched_on: ["a.com"], cost_usd: 0.01 }), "sse")),
+      );
     const asker = createMcpAsker(config, f as never);
     const a = await asker.ask("chatgpt", "q", ["Practice", "a.com"]);
     await asker.ask("claude", "q", ["Practice"]);
