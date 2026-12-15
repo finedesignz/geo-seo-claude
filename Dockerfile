@@ -6,6 +6,7 @@
 #   GEO_ROLE=api    (default) : bun packages/api/dist/main.js      (PORT default 8080)
 #   GEO_ROLE=worker           : bun packages/worker/dist/main.js   (no port; SIGTERM drain)
 #   GEO_ROLE=cron             : bun packages/cron/dist/main.js     (one-shot; Coolify scheduled task)
+#   GEO_ROLE=report           : bun packages/report/dist/main.js   (prospect report runner; no port; SIGTERM drain)
 #   Migrate (pre-deploy)      : bun packages/db/scripts/migrate.ts (TS source; advisory-locked, idempotent)
 #
 # NOTE: role is GEO_ROLE-driven (not a per-resource start command) because Coolify's
@@ -28,6 +29,7 @@ COPY packages/db/package.json     ./packages/db/package.json
 COPY packages/api/package.json    ./packages/api/package.json
 COPY packages/worker/package.json ./packages/worker/package.json
 COPY packages/cron/package.json   ./packages/cron/package.json
+COPY packages/report/package.json ./packages/report/package.json
 COPY examples/package.json        ./examples/package.json
 
 RUN bun install --frozen-lockfile
@@ -44,7 +46,8 @@ RUN cd packages/core   && bun run build \
  && cd /app/packages/db     && bun run build \
  && cd /app/packages/api    && bun run build \
  && cd /app/packages/worker && bun run build \
- && cd /app/packages/cron   && bun run build
+ && cd /app/packages/cron   && bun run build \
+ && cd /app/packages/report && bun run build
 
 # ---------------------------------------------------------------------------
 # runtime — slim, non-root, production-pruned dependency tree.

@@ -38,7 +38,7 @@ afterEach(async () => {
 describe("runMigrations", () => {
   it("applies all migrations on a fresh DB and returns the versions", async () => {
     const applied = await runMigrations(db, MIGRATIONS_DIR);
-    expect(applied).toEqual(["0001_create_audits", "0002_add_consumer_id"]);
+    expect(applied).toEqual(["0001_create_audits", "0002_add_consumer_id", "0003_create_reports"]);
   });
 
   it("is idempotent — second call applies nothing", async () => {
@@ -50,7 +50,7 @@ describe("runMigrations", () => {
   it("listApplied shows applied version after migrate", async () => {
     await runMigrations(db, MIGRATIONS_DIR);
     const versions = await listApplied(db);
-    expect(versions).toEqual(["0001_create_audits", "0002_add_consumer_id"]);
+    expect(versions).toEqual(["0001_create_audits", "0002_add_consumer_id", "0003_create_reports"]);
   });
 
   it("listApplied returns [] before any migration", async () => {

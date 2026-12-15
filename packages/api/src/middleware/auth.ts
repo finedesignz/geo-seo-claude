@@ -155,7 +155,8 @@ function sha256(value: string): Buffer {
  */
 export function bearerAuth(apiKeys: Map<string, string>) {
   return createMiddleware<{ Variables: { consumer_id: string } }>(async (c, next) => {
-    if (EXEMPT.has(c.req.path)) {
+    // /r/* is the public prospect-report page (token-gated, rate limited in its route).
+    if (EXEMPT.has(c.req.path) || c.req.path.startsWith("/r/")) {
       return next();
     }
 

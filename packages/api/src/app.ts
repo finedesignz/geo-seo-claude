@@ -11,13 +11,15 @@
 
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { Scalar } from "@scalar/hono-api-reference";
-import type { AuditDal } from "@geo/db";
+import type { AuditDal, ReportDal } from "@geo/db";
 import type { createSafeFetcher } from "@geo/fetch";
 import { bearerAuth } from "./middleware/auth.js";
 import { registerAuditPost } from "./routes/audit-post.js";
 import { registerAuditGet } from "./routes/audit-get.js";
 import { registerAuditsList } from "./routes/audits-list.js";
 import { registerHealthz } from "./routes/healthz.js";
+import { registerReportPost } from "./routes/report-post.js";
+import { registerPublicReport, registerReportResolve, registerReportStatus } from "./routes/report-get.js";
 
 /** Injectable DNS resolver: hostname → all A+AAAA addresses. */
 export type CallbackResolver = (hostname: string) => Promise<string[]>;
@@ -33,6 +35,13 @@ export interface AppDeps {
    * the real resolver inside validateUrlHost when omitted.
    */
   callbackResolver?: CallbackResolver;
+  /** When set, the report routes (POST /report, GET /report/{id}, GET /r/{token}) are registered. */
+  reportDal?: ReportDal;
+  /**
+   * Host that serves the public report pages. Requests to this Host get only
+   * /r/* and /healthz; everything else (incl. /openapi.json, bearer routes) is 404.
+   */
+  reportPublicHost?: string;
 }
 
 /** Hono context variable typing shared across the app. */
@@ -53,6 +62,18 @@ export function createApp(deps: AppDeps): OpenAPIHono<{ Variables: AppVariables 
     scheme: "bearer",
   });
 
+  // Public report host guard: only /r/* and /healthz are reachable on that Host.
+  if (deps.reportPublicHost) {
+    const publicHost = deps.reportPublicHost.toLowerCase();
+    app.use("*", async (c, next) => {
+      const host = (c.req.header("host") ?? "").split(":")[0]!.toLowerCase();
+      if (host === publicHost && c.req.path !== "/healthz" && !c.req.path.startsWith("/r/")) {
+        return c.text("Not found", 404);
+      }
+      return next();
+    });
+  }
+
   // Bearer auth on every route; EXEMPT set (healthz/openapi/docs) is handled
   // inside the middleware so the docs surface stays public (rule 21).
   app.use("*", bearerAuth(deps.apiKeys));
@@ -68,6 +89,14 @@ export function createApp(deps: AppDeps): OpenAPIHono<{ Variables: AppVariables 
 
   // GET /audits — paginated history (Wave 2).
   registerAuditsList(app, deps);
+
+  // Prospect reports: POST /report, GET /report/{id}, public GET /r/{token}.
+  if (deps.reportDal) {
+    registerReportPost(app, deps);
+    registerReportResolve(app, deps);
+    registerReportStatus(app, deps);
+    registerPublicReport(app, deps);
+  }
 
   // OpenAPI 3.1 spec — rule 21 required path.
   app.doc31("/openapi.json", {

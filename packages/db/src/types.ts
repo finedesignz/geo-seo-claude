@@ -60,6 +60,50 @@ export interface AuditJob {
 }
 
 // ---------------------------------------------------------------------------
+// Report row (reports table, migration 0003)
+// ---------------------------------------------------------------------------
+
+export type ReportStatus = "queued" | "running" | "done" | "failed" | "skipped";
+export type ReportTerminalStatus = "failed" | "skipped";
+export type ReportSource = "batch" | "cold";
+
+export interface Report {
+  id: string;
+  consumerId: string;
+  contactId: string;
+  domain: string;
+  domainHash: string;
+  source: ReportSource;
+  /** sha256 of the public token; null until the report is done. */
+  tokenHash: string | null;
+  status: ReportStatus;
+  skipReason: string | null;
+  errorCode: string | null;
+  auditJobId: string | null;
+  inputs: Record<string, unknown>;
+  probes: Record<string, unknown> | null;
+  html: string | null;
+  history: unknown[];
+  forceReason: string | null;
+  attempts: number;
+  leaseToken: string | null;
+  callbackStatus: "sent" | "failed" | null;
+  createdAt: Date;
+  startedAt: Date | null;
+  finishedAt: Date | null;
+  expiresAt: Date | null;
+}
+
+export interface InsertReportInput {
+  consumerId: string;
+  contactId: string;
+  domain: string;
+  domainHash: string;
+  source: ReportSource;
+  inputs: Record<string, unknown>;
+}
+
+// ---------------------------------------------------------------------------
 // Input types
 // ---------------------------------------------------------------------------
 

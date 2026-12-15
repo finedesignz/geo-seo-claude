@@ -51,7 +51,12 @@ selected at runtime by the `GEO_ROLE` env var (`scripts/docker-entrypoint.sh`):
 `GEO_ROLE=api` (default, `bun packages/api/dist/main.js`, `PORT` 8080),
 `GEO_ROLE=worker` (`bun packages/worker/dist/main.js`, no port, SIGTERM
 drain), `GEO_ROLE=cron` (`bun packages/cron/dist/main.js`, one-shot, Coolify
-scheduled task). Migration runs pre-deploy
+scheduled task), `GEO_ROLE=report` (`bun packages/report/dist/main.js`, no
+port, SIGTERM drain; prospect AI-visibility reports -- `@geo/report`, table
+`reports` from migration 0003, API routes `POST /report`, `GET /report/{id}`
+and public `GET /r/{token}`; set `REPORT_PUBLIC_HOST` on the api resource so
+that Host serves only `/r/*` and `/healthz`; env names in `.env.example`; the
+report role makes no LLM call and holds no LLM key). Migration runs pre-deploy
 (`bun packages/db/scripts/migrate.ts`, advisory-locked, idempotent). This
 role-via-env-var design exists specifically because Coolify's Dockerfile
 build pack does not honor per-resource start-command overrides (verified

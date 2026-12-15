@@ -9,6 +9,7 @@
 #   GEO_ROLE=api    (default) -> the Bun+Hono HTTP API   (PORT, default 8080)
 #   GEO_ROLE=worker           -> the background audit worker (no port; SIGTERM drain)
 #   GEO_ROLE=cron             -> one-shot scheduled re-audit (exits when done)
+#   GEO_ROLE=report           -> the prospect report runner (no port; SIGTERM drain)
 #
 # `exec` makes the chosen Bun process PID 1 so it receives SIGTERM directly (D-09).
 # Migrations still run as a one-shot (`bun packages/db/scripts/migrate.ts`) via the
@@ -17,5 +18,6 @@ set -e
 case "${GEO_ROLE:-api}" in
   worker) exec bun packages/worker/dist/main.js ;;
   cron)   exec bun packages/cron/dist/main.js ;;
+  report) exec bun packages/report/dist/main.js ;;
   api|*)  exec bun packages/api/dist/main.js ;;
 esac
